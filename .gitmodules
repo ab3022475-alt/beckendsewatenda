@@ -1,4 +1,0 @@
-[submodule "frontend"]
-	path = frontend
-	url = https://github.com/Bayuajinugroho16/webbebinum_frontend.git
-	branch = main
