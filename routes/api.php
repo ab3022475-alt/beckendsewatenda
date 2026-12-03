@@ -1,0 +1,40 @@
+<?php
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\TentController;
+use App\Http\Controllers\Api\BookingController;
+
+/*
+|--------------------------------------------------------------------------
+| API Routes
+|--------------------------------------------------------------------------
+|
+| Here is where you can register API routes for your application. These
+| routes are loaded by the RouteServiceProvider and all of them will
+| be assigned to the "api" middleware group. Make something great!
+|
+*/
+
+Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
+    return $request->user();
+});
+
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/login', [AuthController::class, 'login']);
+Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
+
+Route::get('/tents', [TentController::class, 'index']);
+Route::get('/tents/{tent}', [TentController::class, 'show']);
+
+Route::middleware(['auth:sanctum', 'can:admin'])->group(function () {
+    Route::apiResource('/admin/tents', TentController::class)->except(['index', 'show']);
+    Route::get('/admin/bookings', [BookingController::class, 'index']);
+    Route::patch('/admin/bookings/{booking}/status', [BookingController::class, 'updateStatus']);
+});
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/bookings', [BookingController::class, 'store']);
+    Route::get('/bookings/my', [BookingController::class, 'myBookings']);
+});
