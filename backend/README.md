@@ -7,6 +7,27 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Deploy API ke Railway
+
+Backend ini berjalan terpisah dari frontend Netlify dan memerlukan database
+MySQL. Di Railway, hubungkan repository utama, atur **Root Directory** ke
+`/backend`, dan pilih file konfigurasi `/backend/railway.json`. Tambahkan
+service MySQL, lalu hubungkan variabel `DB_HOST`, `DB_PORT`, `DB_DATABASE`,
+`DB_USERNAME`, dan `DB_PASSWORD` ke variabel `MYSQLHOST`, `MYSQLPORT`,
+`MYSQLDATABASE`, `MYSQLUSER`, dan `MYSQLPASSWORD` milik service MySQL. Migrasi
+database dijalankan otomatis sebelum deploy.
+
+Atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` dengan key Laravel
+yang valid, dan `APP_URL` ke domain HTTPS backend. Setelah domain Netlify
+diketahui, isi `CORS_ALLOWED_ORIGINS` dengan origin frontend yang tepat
+(misalnya `https://nama-site.netlify.app`, tanpa `/api`). Buat domain publik
+untuk service backend, lalu set `NEXT_PUBLIC_API_URL` di Netlify menjadi
+`https://<domain-backend>/api` dan deploy ulang frontend.
+
+File gambar yang diunggah sekarang disimpan di disk lokal Laravel. Untuk
+menjaganya tetap ada setelah restart atau deploy ulang, pasang volume persisten
+Railway pada direktori storage publik atau gunakan object storage.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
