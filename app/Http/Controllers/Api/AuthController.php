@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -18,16 +19,22 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $user = User::create([
-            ...$validated,
-            'password' => Hash::make($validated['password']),
-            'role' => 'customer',
-        ]);
+        return DB::transaction(function () use ($validated) {
+            $user = User::create([
+                ...$validated,
+                'password' => Hash::make($validated['password']),
+                'role' => 'customer',
+            ]);
+            $user->loginEvents()->create([
+                'provider' => 'password',
+                'logged_in_at' => now(),
+            ]);
 
-        return response()->json([
-            'token' => $user->createToken('web')->plainTextToken,
-            'user' => $user,
-        ], 201);
+            return response()->json([
+                'token' => $user->createToken('web')->plainTextToken,
+                'user' => $user,
+            ], 201);
+        });
     }
 
     public function login(Request $request)
@@ -38,14 +45,21 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('email', $validated['email'])->first();
-        if (!$user || !Hash::check($validated['password'], $user->password)) {
+        if (!$user || !$user->password || !Hash::check($validated['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => 'Email atau password salah.']);
         }
 
-        return response()->json([
-            'token' => $user->createToken('web')->plainTextToken,
-            'user' => $user,
-        ]);
+        return DB::transaction(function () use ($user) {
+            $user->loginEvents()->create([
+                'provider' => 'password',
+                'logged_in_at' => now(),
+            ]);
+
+            return response()->json([
+                'token' => $user->createToken('web')->plainTextToken,
+                'user' => $user,
+            ]);
+        });
     }
 
     public function logout(Request $request)
