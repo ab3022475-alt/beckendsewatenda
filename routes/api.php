@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\TentController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\MidtransNotificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -20,6 +21,7 @@ use App\Http\Controllers\Api\BookingController;
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
+Route::middleware('auth:sanctum')->match(['put', 'patch'], '/user/profile', [AuthController::class, 'updateProfile']);
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -27,6 +29,7 @@ Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logo
 
 Route::get('/tents', [TentController::class, 'index']);
 Route::get('/tents/{tent}', [TentController::class, 'show']);
+Route::post('/payments/midtrans/notification', MidtransNotificationController::class);
 
 Route::middleware(['auth:sanctum', 'can:admin'])->group(function () {
     Route::apiResource('/admin/tents', TentController::class)->except(['index', 'show']);
@@ -37,4 +40,5 @@ Route::middleware(['auth:sanctum', 'can:admin'])->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/bookings', [BookingController::class, 'store']);
     Route::get('/bookings/my', [BookingController::class, 'myBookings']);
+    Route::patch('/bookings/{booking}/cancel', [BookingController::class, 'cancel']);
 });

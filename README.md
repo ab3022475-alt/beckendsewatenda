@@ -9,20 +9,33 @@
 
 ## Deploy API ke Railway
 
-Backend ini berjalan terpisah dari frontend Netlify dan memerlukan database
-MySQL. Di Railway, hubungkan repository utama, atur **Root Directory** ke
-`/backend`, dan pilih file konfigurasi `/backend/railway.json`. Tambahkan
-service MySQL, lalu hubungkan variabel `DB_HOST`, `DB_PORT`, `DB_DATABASE`,
-`DB_USERNAME`, dan `DB_PASSWORD` ke variabel `MYSQLHOST`, `MYSQLPORT`,
-`MYSQLDATABASE`, `MYSQLUSER`, dan `MYSQLPASSWORD` milik service MySQL. Migrasi
-database dijalankan otomatis sebelum deploy.
+Frontend Next.js berjalan di Vercel, API Laravel di Railway, dan PostgreSQL di
+Neon. Di Railway, hubungkan repository utama, atur **Root Directory** ke
+`/backend`, dan gunakan konfigurasi `/backend/railway.json`.
 
-Atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` dengan key Laravel
-yang valid, dan `APP_URL` ke domain HTTPS backend. Setelah domain Netlify
-diketahui, isi `CORS_ALLOWED_ORIGINS` dengan origin frontend yang tepat
-(misalnya `https://nama-site.netlify.app`, tanpa `/api`). Buat domain publik
-untuk service backend, lalu set `NEXT_PUBLIC_API_URL` di Netlify menjadi
-`https://<domain-backend>/api` dan deploy ulang frontend.
+Atur variabel PostgreSQL Railway dari kredensial Neon: `DB_CONNECTION=pgsql`,
+`DB_HOST`, `DB_PORT=5432`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, dan
+`DB_SSLMODE=require`. Simpan kredensial hanya di Railway Variables. File
+`railway.json` menjalankan `php artisan migrate --force` sebelum deploy.
+
+Atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` yang valid,
+`APP_URL=https://<domain-backend-railway>`,
+`FRONTEND_URL=https://<domain-frontend-vercel>`, dan
+`CORS_ALLOWED_ORIGINS=https://<domain-frontend-vercel>` (origin saja, tanpa
+path `/api`).
+
+### Midtrans Snap QRIS
+
+Checkout memakai Midtrans Snap sandbox secara default. Atur Server Key sandbox
+di Railway Variables sebagai `MIDTRANS_SERVER_KEY` dan
+`MIDTRANS_IS_PRODUCTION=false`. Jangan memasukkan key ke source control atau
+Vercel/frontend.
+
+Di dashboard Midtrans, atur **Payment Notification URL** menjadi
+`https://<domain-backend-railway>/api/payments/midtrans/notification`. Railway
+sudah dapat dijangkau publik, jadi tidak perlu tunnel lokal. Sebelum menerima
+pembayaran sungguhan, ganti dengan Server Key production dan
+`MIDTRANS_IS_PRODUCTION=true`, lalu atur callback production.
 
 File gambar yang diunggah sekarang disimpan di disk lokal Laravel. Untuk
 menjaganya tetap ada setelah restart atau deploy ulang, pasang volume persisten

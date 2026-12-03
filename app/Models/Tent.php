@@ -11,6 +11,7 @@ class Tent extends Model
 
     protected $fillable = [
         'name',
+        'location',
         'capacity',
         'price_per_day',
         'stock_total',

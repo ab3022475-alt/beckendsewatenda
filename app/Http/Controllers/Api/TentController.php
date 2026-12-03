@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tent;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Models\Booking;
 
 class TentController extends Controller
 {
@@ -23,8 +24,25 @@ class TentController extends Controller
         if ($request->filled('capacity')) {
             $query->where('capacity', '>=', (int) $request->capacity);
         }
+        if ($request->filled('location')) {
+            $query->where('location', 'like', '%'.$request->string('location').'%');
+        }
 
-        return response()->json($query->latest()->get());
+        $tents = $query->latest()->get();
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $startDate = $request->date('start_date');
+            $endDate = $request->date('end_date');
+            $tents = $tents->filter(function (Tent $tent) use ($startDate, $endDate) {
+                $overlapCount = Booking::where('tent_id', $tent->id)
+                    ->whereIn('status', ['pending', 'confirmed'])
+                    ->where('start_date', '<=', $endDate)
+                    ->where('end_date', '>=', $startDate)
+                    ->count();
+                return $overlapCount < $tent->stock_total;
+            })->values();
+        }
+
+        return response()->json($tents);
     }
 
     /**
@@ -34,6 +52,7 @@ class TentController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
+            'location' => ['nullable', 'string', 'max:120'],
             'capacity' => ['required', 'integer', 'min:1'],
             'price_per_day' => ['required', 'numeric', 'min:0'],
             'stock_total' => ['required', 'integer', 'min:0'],
@@ -65,6 +84,7 @@ class TentController extends Controller
     {
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
+            'location' => ['nullable', 'string', 'max:120'],
             'capacity' => ['sometimes', 'integer', 'min:1'],
             'price_per_day' => ['sometimes', 'numeric', 'min:0'],
             'stock_total' => ['sometimes', 'integer', 'min:0'],

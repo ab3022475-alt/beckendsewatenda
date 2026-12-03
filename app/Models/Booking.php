@@ -16,8 +16,16 @@ class Booking extends Model
         'end_date',
         'total_price',
         'payment_proof_url',
+        'payment_gateway_order_id',
+        'payment_url',
+        'payment_gateway_status',
+        'payment_paid_at',
         'status',
         'admin_note',
+    ];
+
+    protected $casts = [
+        'payment_paid_at' => 'datetime',
     ];
 
     public function user()
