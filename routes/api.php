@@ -49,3 +49,13 @@ Route::get('/clear-cache', function() {
     \Illuminate\Support\Facades\Artisan::call('route:clear');
     return 'Cache cleared!';
 });
+
+Route::get('/debug-key', function() {
+    $key = config('services.midtrans.server_key');
+    return response()->json([
+        'key_terbaca' => $key,
+        'panjang_string' => strlen($key),
+        'panjang_seharusnya' => strlen('SB-Mid-server-dYMpR8lULW2HCsimb0Cl7gab'),
+        'apakah_sama' => $key === 'SB-Mid-server-dYMpR8lULW2HCsimb0Cl7gab'
+    ]);
+});
