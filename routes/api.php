@@ -29,7 +29,8 @@ Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logo
 
 Route::get('/tents', [TentController::class, 'index']);
 Route::get('/tents/{tent}', [TentController::class, 'show']);
-Route::post('/payments/midtrans/notification', MidtransNotificationController::class);
+// Route::post('/payments/midtrans/notification', MidtransNotificationController::class);
+Route::match(['get', 'post'], '/payments/midtrans/notification', MidtransNotificationController::class);
 
 Route::middleware(['auth:sanctum', 'can:admin'])->group(function () {
     Route::apiResource('/admin/tents', TentController::class)->except(['index', 'show']);
