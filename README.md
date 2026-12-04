@@ -11,7 +11,7 @@
 
 Frontend Next.js berjalan di Vercel, API Laravel di Railway, dan PostgreSQL di
 Neon. Di Railway, hubungkan repository utama, atur **Root Directory** ke
-`/backend`, dan gunakan konfigurasi `/backend/railway.json`.
+root repository (`/`) dan gunakan konfigurasi `railway.json` di root tersebut.
 
 Atur variabel PostgreSQL Railway dari kredensial Neon: `DB_CONNECTION=pgsql`,
 `DB_HOST`, `DB_PORT=5432`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, dan
@@ -26,16 +26,14 @@ path `/api`).
 
 ### Midtrans Snap QRIS
 
-Checkout memakai Midtrans Snap sandbox secara default. Atur Server Key sandbox
-di Railway Variables sebagai `MIDTRANS_SERVER_KEY` dan
-`MIDTRANS_IS_PRODUCTION=false`. Jangan memasukkan key ke source control atau
-Vercel/frontend.
+Checkout memakai Midtrans Snap sandbox. Atur Server Key sandbox di Railway
+Variables sebagai `MIDTRANS_SERVER_KEY`. Jangan memasukkan key ke source
+control atau Vercel/frontend. Endpoint sandbox digunakan tetap, termasuk saat
+membatalkan transaksi.
 
 Di dashboard Midtrans, atur **Payment Notification URL** menjadi
 `https://<domain-backend-railway>/api/payments/midtrans/notification`. Railway
-sudah dapat dijangkau publik, jadi tidak perlu tunnel lokal. Sebelum menerima
-pembayaran sungguhan, ganti dengan Server Key production dan
-`MIDTRANS_IS_PRODUCTION=true`, lalu atur callback production.
+sudah dapat dijangkau publik, jadi tidak perlu tunnel lokal.
 
 File gambar yang diunggah sekarang disimpan di disk lokal Laravel. Untuk
 menjaganya tetap ada setelah restart atau deploy ulang, pasang volume persisten

@@ -16,10 +16,7 @@ class MidtransPaymentTest extends TestCase
 
     public function test_customer_checkout_creates_qris_snap_transaction(): void
     {
-        config([
-            'services.midtrans.server_key' => 'sandbox-server-key',
-            'services.midtrans.snap_api_url' => 'https://app.sandbox.midtrans.com/snap/v1/transactions',
-        ]);
+        config(['services.midtrans.server_key' => 'sandbox-server-key']);
         Http::fake([
             'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
                 'token' => 'snap-token',

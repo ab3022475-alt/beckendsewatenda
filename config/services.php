@@ -6,13 +6,8 @@ return [
 
     'midtrans' => [
         'server_key' => env('MIDTRANS_SERVER_KEY'),
-        'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
-        'snap_api_url' => env('MIDTRANS_IS_PRODUCTION', false)
-            ? 'https://app.midtrans.com/snap/v1/transactions'
-            : 'https://app.sandbox.midtrans.com/snap/v1/transactions',
-        'api_url' => env('MIDTRANS_IS_PRODUCTION', false)
-            ? 'https://api.midtrans.com/v2'
-            : 'https://api.sandbox.midtrans.com/v2',
+        'snap_api_url' => 'https://app.sandbox.midtrans.com/snap/v1/transactions',
+        'api_url' => 'https://api.sandbox.midtrans.com/v2',
     ],
 
     'google' => [
