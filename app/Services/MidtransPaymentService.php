@@ -46,7 +46,7 @@ class MidtransPaymentService
                     'first_name' => $booking->user->name,
                     'email' => $booking->user->email,
                 ],
-                'enabled_payments' => ['qris'],
+                // 'enabled_payments' => ['qris'], // <--- BARIS INI SUDAH DIHAPUS
                 'callbacks' => [
                     'finish' => $frontendUrl.'/orders?booking_id='.$booking->id,
                 ],
