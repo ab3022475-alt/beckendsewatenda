@@ -19,7 +19,6 @@ class SocialAuthController extends Controller
             return $this->frontendError('google_unconfigured');
         }
 
-        // Tambahkan stateless() karena frontend (Vercel) dan backend (Railway) beda domain
         return Socialite::driver('google')->stateless()->redirect();
     }
 
@@ -37,10 +36,8 @@ class SocialAuthController extends Controller
         }
 
         try {
-            // Tambahkan stateless() di sini juga
             $googleUser = Socialite::driver('google')->stateless()->user();
         } catch (\Throwable $exception) {
-            // Tangkap SEMUA error agar tercatat di log Railway
             Log::error('Google OAuth callback failed.', [
                 'exception' => $exception->getMessage(),
                 'class' => $exception::class,
@@ -122,8 +119,9 @@ class SocialAuthController extends Controller
             return $this->frontendError('email_failed');
         }
 
+        // PERBAIKAN ADA DI SINI: Tanda # diubah menjadi ?
         return redirect()->away(
-            $this->frontendUrl().'/auth/callback#challenge='.rawurlencode($verification['challenge']),
+            $this->frontendUrl().'/auth/callback?challenge='.rawurlencode($verification['challenge']),
         );
     }
 
