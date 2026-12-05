@@ -4,12 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\SocialAccount;
 use App\Models\User;
-use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
-use Laravel\Socialite\Two\InvalidStateException;
 use App\Services\BrevoEmailService;
 use App\Services\GoogleLoginCodeService;
 
@@ -21,7 +19,8 @@ class SocialAuthController extends Controller
             return $this->frontendError('google_unconfigured');
         }
 
-        return Socialite::driver('google')->redirect();
+        // Tambahkan stateless() karena frontend (Vercel) dan backend (Railway) beda domain
+        return Socialite::driver('google')->stateless()->redirect();
     }
 
     public function handleGoogleCallback(
@@ -34,16 +33,17 @@ class SocialAuthController extends Controller
         }
 
         if (request()->query('error')) {
-            request()->session()->forget('state');
-
             return $this->frontendError('google_cancelled');
         }
 
         try {
-            $googleUser = Socialite::driver('google')->user();
-        } catch (InvalidStateException|GuzzleException $exception) {
-            Log::warning('Google OAuth callback failed.', [
-                'exception' => $exception::class,
+            // Tambahkan stateless() di sini juga
+            $googleUser = Socialite::driver('google')->stateless()->user();
+        } catch (\Throwable $exception) {
+            // Tangkap SEMUA error agar tercatat di log Railway
+            Log::error('Google OAuth callback failed.', [
+                'exception' => $exception->getMessage(),
+                'class' => $exception::class,
             ]);
 
             return $this->frontendError('google_failed');
@@ -60,53 +60,67 @@ class SocialAuthController extends Controller
             return $this->frontendError('google_email_unverified');
         }
 
-        $user = DB::transaction(function () use ($email, $providerUserId, $googleUser) {
-            $account = SocialAccount::with('user')
-                ->where('provider', 'google')
-                ->where('provider_user_id', $providerUserId)
-                ->first();
+        try {
+            $user = DB::transaction(function () use ($email, $providerUserId, $googleUser) {
+                $account = SocialAccount::with('user')
+                    ->where('provider', 'google')
+                    ->where('provider_user_id', $providerUserId)
+                    ->first();
 
-            $user = $account?->user;
-
-            if (! $user) {
-                $user = User::where('email', $email)->first();
+                $user = $account?->user;
 
                 if (! $user) {
-                    $name = $googleUser->getName()
-                        ?: strstr($email, '@', true)
-                        ?: $email;
+                    $user = User::where('email', $email)->first();
 
-                    $user = User::create([
-                        'name' => $name,
-                        'email' => $email,
-                        'password' => null,
-                        'role' => 'customer',
+                    if (! $user) {
+                        $name = $googleUser->getName()
+                            ?: strstr($email, '@', true)
+                            ?: $email;
+
+                        $user = User::create([
+                            'name' => $name,
+                            'email' => $email,
+                            'password' => null,
+                            'role' => 'customer',
+                        ]);
+                    }
+
+                    $user->socialAccounts()->firstOrCreate([
+                        'provider' => 'google',
+                        'provider_user_id' => $providerUserId,
                     ]);
                 }
 
-                $user->socialAccounts()->firstOrCreate([
-                    'provider' => 'google',
-                    'provider_user_id' => $providerUserId,
-                ]);
-            }
+                if (! $user->hasVerifiedEmail()) {
+                    if (strcasecmp($user->email, $email) !== 0) {
+                        return null;
+                    }
 
-            if (! $user->hasVerifiedEmail()) {
-                if (strcasecmp($user->email, $email) !== 0) {
-                    return null;
+                    $user->markEmailAsVerified();
                 }
 
-                $user->markEmailAsVerified();
-            }
-
-            return $user;
-        });
+                return $user;
+            });
+        } catch (\Throwable $exception) {
+            Log::error('Database error during Google login.', [
+                'exception' => $exception->getMessage(),
+            ]);
+            return $this->frontendError('google_failed');
+        }
 
         if (! $user) {
             return $this->frontendError('google_email_unverified');
         }
 
-        $verification = $codes->create($user);
-        $email->sendGoogleLoginCode($user, $verification['code']);
+        try {
+            $verification = $codes->create($user);
+            $email->sendGoogleLoginCode($user, $verification['code']);
+        } catch (\Throwable $exception) {
+            Log::error('Failed to send Google login code email.', [
+                'exception' => $exception->getMessage(),
+            ]);
+            return $this->frontendError('email_failed');
+        }
 
         return redirect()->away(
             $this->frontendUrl().'/auth/callback#challenge='.rawurlencode($verification['challenge']),
