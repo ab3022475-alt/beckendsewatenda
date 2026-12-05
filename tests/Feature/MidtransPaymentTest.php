@@ -30,6 +30,7 @@ class MidtransPaymentTest extends TestCase
             'password' => bcrypt('password-aman'),
             'role' => 'customer',
         ]);
+        $user->markEmailAsVerified();
         $tent = Tent::create([
             'name' => 'Tenda Uji',
             'capacity' => 2,

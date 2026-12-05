@@ -19,6 +19,7 @@ class AdminAccessTest extends TestCase
             'password' => Hash::make('admin-password'),
             'role' => 'admin',
         ]);
+        $admin->markEmailAsVerified();
 
         $response = $this->postJson('/api/login', [
             'email' => $admin->email,

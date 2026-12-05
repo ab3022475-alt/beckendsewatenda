@@ -18,6 +18,7 @@ class AuthLoginHistoryTest extends TestCase
             'email' => 'pelanggan@example.test',
             'password' => Hash::make('password123'),
         ]);
+        $user->markEmailAsVerified();
 
         $this->postJson('/api/login', [
             'email' => $user->email,
@@ -82,17 +83,99 @@ class AuthLoginHistoryTest extends TestCase
         ]);
     }
 
-    public function test_registration_records_the_initial_authenticated_session(): void
+    public function test_registration_sends_a_verification_email_without_authenticating(): void
     {
+        \Illuminate\Support\Facades\Notification::fake();
+
         $this->postJson('/api/register', [
             'name' => 'Pelanggan Baru',
             'email' => 'baru@example.test',
             'password' => 'password123',
             'password_confirmation' => 'password123',
-        ])->assertCreated();
+        ])->assertCreated()
+            ->assertJsonMissingPath('token')
+            ->assertJsonPath('email', 'baru@example.test');
 
-        $this->assertDatabaseHas('login_events', [
-            'provider' => 'password',
+        $user = User::where('email', 'baru@example.test')->firstOrFail();
+        \Illuminate\Support\Facades\Notification::assertSentTo(
+            $user,
+            \Illuminate\Auth\Notifications\VerifyEmail::class,
+        );
+        $this->assertDatabaseCount('login_events', 0);
+    }
+
+    public function test_unverified_password_account_cannot_log_in(): void
+    {
+        $user = User::create([
+            'name' => 'Pelanggan Baru',
+            'email' => 'belum-verified@example.test',
+            'password' => Hash::make('password123'),
         ]);
+
+        $this->postJson('/api/login', [
+            'email' => $user->email,
+            'password' => 'password123',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_signed_verification_link_marks_email_verified(): void
+    {
+        config(['services.frontend_url' => 'http://localhost:3000']);
+        $user = User::create([
+            'name' => 'Pelanggan Baru',
+            'email' => 'baru@example.test',
+            'password' => Hash::make('password123'),
+        ]);
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(30),
+            ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())],
+        );
+
+        $this->get($url)
+            ->assertRedirect('http://localhost:3000/login?verified=1');
+
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_resend_verification_has_the_same_response_for_unknown_email(): void
+    {
+        $this->postJson('/api/email/verification-notification', [
+            'email' => 'unknown@example.test',
+        ])->assertOk()
+            ->assertJsonPath(
+                'message',
+                'Jika email terdaftar dan belum diverifikasi, tautan verifikasi akan dikirim.',
+            );
+    }
+
+    public function test_changing_email_requires_verification_again(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $user = User::create([
+            'name' => 'Pelanggan Uji',
+            'email' => 'lama@example.test',
+            'password' => Hash::make('password123'),
+        ]);
+        $user->markEmailAsVerified();
+
+        $this->withToken($user->createToken('web')->plainTextToken)
+            ->putJson('/api/user/profile', [
+                'name' => 'Pelanggan Uji',
+                'email' => 'baru@example.test',
+            ])->assertOk();
+
+        $user->refresh();
+        $this->assertNull($user->email_verified_at);
+        \Illuminate\Support\Facades\Notification::assertSentTo(
+            $user,
+            \Illuminate\Auth\Notifications\VerifyEmail::class,
+        );
+        $this->withToken($user->createToken('web')->plainTextToken)
+            ->getJson('/api/bookings/my')
+            ->assertForbidden();
     }
 }

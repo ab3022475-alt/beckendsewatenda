@@ -85,6 +85,14 @@ class SocialAuthController extends Controller
                 ]);
             }
 
+            if (! $user->hasVerifiedEmail()) {
+                if (strcasecmp($user->email, $email) !== 0) {
+                    return null;
+                }
+
+                $user->markEmailAsVerified();
+            }
+
             $user->loginEvents()->create([
                 'provider' => 'google',
                 'logged_in_at' => now(),
@@ -92,6 +100,10 @@ class SocialAuthController extends Controller
 
             return $user->createToken('web')->plainTextToken;
         });
+
+        if (! $token) {
+            return $this->frontendError('google_email_unverified');
+        }
 
         return redirect()->away(
             $this->frontendUrl().'/auth/callback#token='.rawurlencode($token),

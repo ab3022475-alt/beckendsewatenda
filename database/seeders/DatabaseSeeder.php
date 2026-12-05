@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::updateOrCreate(
+        $admin = User::updateOrCreate(
             ['email' => 'admin@camping.test'],
             [
                 'name' => 'Admin BWI Camping',
@@ -22,6 +22,9 @@ class DatabaseSeeder extends Seeder
                 'role' => 'admin',
             ]
         );
+        if (! $admin->hasVerifiedEmail()) {
+            $admin->markEmailAsVerified();
+        }
 
         $tents = [
             ['name' => 'Tenda Dome 2 Orang', 'capacity' => 2, 'price_per_day' => 75000, 'stock_total' => 8, 'stock_available' => 8],
