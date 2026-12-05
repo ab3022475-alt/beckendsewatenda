@@ -11,7 +11,7 @@ Platform web untuk penyewaan tenda camping dengan alur pemesanan multi-step dan 
 *   **Catalog & Inventory (Vue/Next.js):** Tampilan daftar tenda dengan filter lokasi/tanggal. Status stok (`available`, `booked`) diperbarui secara dinamis dari API Laravel.
 *   **Multi-Step Booking Flow:** Form bertahap: (1) Pilih Unit & Tanggal, (2) Data Pemesan, (3) Upload Bukti Transfer. Validasi frontend ketat sebelum submit.
 *   **Manual Payment Verification Dashboard:** Antarmuka admin untuk melihat pending bookings, mencocokkan nominal transfer, dan mengubah status menjadi `confirmed` atau `rejected`.
-*   **User Authentication & Profile:** Login/register via email/password dengan verifikasi tautan email sebelum masuk, serta login Google dengan email terverifikasi Google. Email baru setelah perubahan profil harus diverifikasi ulang. Riwayat transaksi dan status pesanan aktif tersimpan per user ID.
+*   **User Authentication & Profile:** Login/register via email/password dengan verifikasi tautan email sebelum masuk, serta login Google dengan email terverifikasi Google dan kode OTP email dari Tendaku BWI. OTP berlaku 10 menit, maksimal 5 percobaan, dan token login hanya diberikan setelah OTP benar. Email baru setelah perubahan profil harus diverifikasi ulang. Riwayat transaksi dan status pesanan aktif tersimpan per user ID.
 *   **Notification System (Email/Webhook):** Notifikasi otomatis ke pengguna saat status berubah dari `pending` ke `confirmed/rejected`.
 
 ## 4. Relasi Fitur

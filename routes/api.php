@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\TentController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\GoogleLoginCodeController;
 use App\Http\Controllers\Api\MidtransNotificationController;
 
 /*
@@ -25,6 +26,10 @@ Route::middleware('auth:sanctum')->match(['put', 'patch'], '/user/profile', [Aut
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/google/verification/verify', [GoogleLoginCodeController::class, 'verify'])
+    ->middleware('throttle:10,1');
+Route::post('/google/verification/resend', [GoogleLoginCodeController::class, 'resend'])
+    ->middleware('throttle:5,1');
 Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
     ->middleware('throttle:6,1');
 Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);

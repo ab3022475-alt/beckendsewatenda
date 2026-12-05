@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\GoogleLoginCodeNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
@@ -16,14 +18,20 @@ class GoogleAuthenticationTest extends TestCase
 
     public function test_google_redirect_reports_missing_configuration(): void
     {
-        config(['services.frontend_url' => 'http://localhost:3000']);
+        config([
+            'services.frontend_url' => 'http://localhost:3000',
+            'services.google.client_id' => null,
+            'services.google.client_secret' => null,
+            'services.google.redirect' => null,
+        ]);
 
         $this->get('/auth/google/redirect')
             ->assertRedirect('http://localhost:3000/auth/callback?error=google_unconfigured');
     }
 
-    public function test_google_login_creates_customer_and_records_login(): void
+    public function test_google_login_requires_email_code_before_issuing_token(): void
     {
+        Notification::fake();
         $this->configureGoogle();
         $this->mockGoogleUser('google-subject', 'google@example.test', true);
 
@@ -31,8 +39,12 @@ class GoogleAuthenticationTest extends TestCase
 
         $response->assertRedirect();
         $this->assertStringStartsWith(
-            'http://localhost:3000/auth/callback#token=',
+            'http://localhost:3000/auth/callback#challenge=',
             $response->headers->get('Location'),
+        );
+        $challenge = substr(
+            $response->headers->get('Location'),
+            strlen('http://localhost:3000/auth/callback#challenge='),
         );
 
         $user = User::where('email', 'google@example.test')->firstOrFail();
@@ -44,6 +56,16 @@ class GoogleAuthenticationTest extends TestCase
             'provider' => 'google',
             'provider_user_id' => 'google-subject',
         ]);
+        $this->assertDatabaseCount('login_events', 0);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        Notification::assertSentTo($user, GoogleLoginCodeNotification::class);
+        $notification = Notification::sent($user, GoogleLoginCodeNotification::class)->first();
+
+        $this->postJson('/api/google/verification/verify', [
+            'challenge' => $challenge,
+            'code' => $notification->code,
+        ])->assertOk()->assertJsonStructure(['token', 'user']);
+
         $this->assertDatabaseHas('login_events', [
             'user_id' => $user->id,
             'provider' => 'google',
@@ -56,6 +78,7 @@ class GoogleAuthenticationTest extends TestCase
 
     public function test_google_login_links_verified_email_to_existing_account(): void
     {
+        Notification::fake();
         $user = User::create([
             'name' => 'Admin Lokal',
             'email' => 'admin@example.test',
@@ -77,6 +100,8 @@ class GoogleAuthenticationTest extends TestCase
         ]);
         $this->assertSame('admin', $user->fresh()->role);
         $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        Notification::assertSentTo($user, GoogleLoginCodeNotification::class);
     }
 
     public function test_google_login_rejects_unverified_email(): void
@@ -110,6 +135,84 @@ class GoogleAuthenticationTest extends TestCase
 
         $this->assertDatabaseCount('login_events', 0);
         $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_google_code_is_invalidated_after_five_wrong_attempts(): void
+    {
+        Notification::fake();
+        $this->configureGoogle();
+        $this->mockGoogleUser('limited-subject', 'limited@example.test', true);
+
+        $response = $this->get('/auth/google/callback?state=state&code=authorization-code');
+        $challenge = substr(
+            $response->headers->get('Location'),
+            strlen('http://localhost:3000/auth/callback#challenge='),
+        );
+        $user = User::where('email', 'limited@example.test')->firstOrFail();
+        $sentCode = Notification::sent($user, GoogleLoginCodeNotification::class)->first()->code;
+        $wrongCode = $sentCode === '000000' ? '000001' : '000000';
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/google/verification/verify', [
+                'challenge' => $challenge,
+                'code' => $wrongCode,
+            ])->assertUnprocessable();
+        }
+
+        $this->assertDatabaseCount('google_login_challenges', 0);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertDatabaseCount('login_events', 0);
+    }
+
+    public function test_google_code_resend_is_throttled(): void
+    {
+        Notification::fake();
+        $this->configureGoogle();
+        $this->mockGoogleUser('resend-subject', 'resend@example.test', true);
+
+        $response = $this->get('/auth/google/callback?state=state&code=authorization-code');
+        $challenge = substr(
+            $response->headers->get('Location'),
+            strlen('http://localhost:3000/auth/callback#challenge='),
+        );
+
+        $this->postJson('/api/google/verification/resend', [
+            'challenge' => $challenge,
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('challenge');
+
+        $user = User::where('email', 'resend@example.test')->firstOrFail();
+        $this->assertCount(
+            1,
+            Notification::sent($user, GoogleLoginCodeNotification::class),
+        );
+    }
+
+    public function test_google_code_can_be_resent_after_cooldown(): void
+    {
+        Notification::fake();
+        $this->configureGoogle();
+        $this->mockGoogleUser('resend-success-subject', 'resend-success@example.test', true);
+
+        $response = $this->get('/auth/google/callback?state=state&code=authorization-code');
+        $challenge = substr(
+            $response->headers->get('Location'),
+            strlen('http://localhost:3000/auth/callback#challenge='),
+        );
+        $user = User::where('email', 'resend-success@example.test')->firstOrFail();
+
+        $this->travel(61)->seconds();
+        $this->postJson('/api/google/verification/resend', [
+            'challenge' => $challenge,
+        ])->assertOk();
+        $this->travelBack();
+
+        $notifications = Notification::sent($user, GoogleLoginCodeNotification::class);
+        $this->assertCount(2, $notifications);
+        $this->postJson('/api/google/verification/verify', [
+            'challenge' => $challenge,
+            'code' => $notifications->last()->code,
+        ])->assertOk()->assertJsonStructure(['token', 'user']);
     }
 
     private function configureGoogle(): void

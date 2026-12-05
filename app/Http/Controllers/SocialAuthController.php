@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Notifications\GoogleLoginCodeNotification;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
+use App\Services\GoogleLoginCodeService;
 
 class SocialAuthController extends Controller
 {
@@ -55,7 +57,7 @@ class SocialAuthController extends Controller
             return $this->frontendError('google_email_unverified');
         }
 
-        $token = DB::transaction(function () use ($email, $providerUserId, $googleUser) {
+        $user = DB::transaction(function () use ($email, $providerUserId, $googleUser) {
             $account = SocialAccount::with('user')
                 ->where('provider', 'google')
                 ->where('provider_user_id', $providerUserId)
@@ -93,20 +95,18 @@ class SocialAuthController extends Controller
                 $user->markEmailAsVerified();
             }
 
-            $user->loginEvents()->create([
-                'provider' => 'google',
-                'logged_in_at' => now(),
-            ]);
-
-            return $user->createToken('web')->plainTextToken;
+            return $user;
         });
 
-        if (! $token) {
+        if (! $user) {
             return $this->frontendError('google_email_unverified');
         }
 
+        $verification = app(GoogleLoginCodeService::class)->create($user);
+        $user->notify(new GoogleLoginCodeNotification($verification['code']));
+
         return redirect()->away(
-            $this->frontendUrl().'/auth/callback#token='.rawurlencode($token),
+            $this->frontendUrl().'/auth/callback#challenge='.rawurlencode($verification['challenge']),
         );
     }
 
