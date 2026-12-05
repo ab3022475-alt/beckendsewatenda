@@ -25,6 +25,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 Route::middleware('auth:sanctum')->match(['put', 'patch'], '/user/profile', [AuthController::class, 'updateProfile']);
 
 Route::post('/register', [AuthController::class, 'register']);
+Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/google/verification/verify', [GoogleLoginCodeController::class, 'verify'])
     ->middleware('throttle:10,1');

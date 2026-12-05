@@ -4,13 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\SocialAccount;
 use App\Models\User;
-use App\Notifications\GoogleLoginCodeNotification;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
+use App\Services\BrevoEmailService;
 use App\Services\GoogleLoginCodeService;
 
 class SocialAuthController extends Controller
@@ -24,7 +24,10 @@ class SocialAuthController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
-    public function handleGoogleCallback(): RedirectResponse
+    public function handleGoogleCallback(
+        GoogleLoginCodeService $codes,
+        BrevoEmailService $email,
+    ): RedirectResponse
     {
         if (! $this->googleIsConfigured()) {
             return $this->frontendError('google_unconfigured');
@@ -102,8 +105,8 @@ class SocialAuthController extends Controller
             return $this->frontendError('google_email_unverified');
         }
 
-        $verification = app(GoogleLoginCodeService::class)->create($user);
-        $user->notify(new GoogleLoginCodeNotification($verification['code']));
+        $verification = $codes->create($user);
+        $email->sendGoogleLoginCode($user, $verification['code']);
 
         return redirect()->away(
             $this->frontendUrl().'/auth/callback#challenge='.rawurlencode($verification['challenge']),

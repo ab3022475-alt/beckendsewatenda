@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rules\Password;
 
@@ -27,13 +28,41 @@ class AuthController extends Controller
                 'password' => Hash::make($validated['password']),
                 'role' => 'customer',
             ]);
-            event(new Registered($user));
+
+            // Buat OTP 6 digit
+            $otp = rand(100000, 999999);
+            $user->update(['otp_code' => $otp]);
+
+            // Kirim OTP via API Brevo
+            $this->sendOtpEmail($user->email, $otp);
 
             return response()->json([
-                'message' => 'Akun berhasil dibuat. Silakan verifikasi email sebelum masuk.',
+                'message' => 'Akun berhasil dibuat. Silakan cek email untuk kode OTP.',
                 'email' => $user->email,
             ], 201);
         });
+    }
+
+    public function verifyOtp(Request $request)
+    {
+        $request->validate([
+            'email' => ['required', 'email'],
+            'otp' => ['required', 'string', 'size:6'],
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        if (!$user || $user->otp_code !== $request->otp) {
+            throw ValidationException::withMessages(['otp' => 'Kode OTP salah atau tidak valid.']);
+        }
+
+        $user->email_verified_at = now();
+        $user->otp_code = null; // Hapus OTP setelah digunakan
+        $user->save();
+
+        return response()->json([
+            'message' => 'Verifikasi berhasil. Silakan login.',
+        ]);
     }
 
     public function login(Request $request)
@@ -50,11 +79,12 @@ class AuthController extends Controller
 
         if (! $user->hasVerifiedEmail()) {
             throw ValidationException::withMessages([
-                'email' => 'Email belum diverifikasi. Cek kotak masuk atau minta kirim ulang verifikasi.',
+                'email' => 'Email belum diverifikasi. Silakan verifikasi OTP terlebih dahulu.',
             ]);
         }
 
         return DB::transaction(function () use ($user) {
+            // Pastikan relasi loginEvents ada di model User
             $user->loginEvents()->create([
                 'provider' => 'password',
                 'logged_in_at' => now(),
@@ -74,12 +104,15 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('email', $validated['email'])->first();
+
         if ($user && ! $user->hasVerifiedEmail()) {
-            $user->sendEmailVerificationNotification();
+            $otp = rand(100000, 999999);
+            $user->update(['otp_code' => $otp]);
+            $this->sendOtpEmail($user->email, $otp);
         }
 
         return response()->json([
-            'message' => 'Jika email terdaftar dan belum diverifikasi, tautan verifikasi akan dikirim.',
+            'message' => 'Jika email terdaftar dan belum diverifikasi, kode OTP baru akan dikirim.',
         ]);
     }
 
@@ -108,10 +141,50 @@ class AuthController extends Controller
             $user->password = Hash::make($validated['password']);
         }
         $user->save();
+
         if ($emailChanged) {
-            $user->sendEmailVerificationNotification();
+            $otp = rand(100000, 999999);
+            $user->update(['otp_code' => $otp]);
+            $this->sendOtpEmail($user->email, $otp);
         }
 
-        return response()->json(['message' => 'Profil berhasil diperbarui.', 'user' => $user]);
+        return response()->json(['message' => 'Profil berhasil diperbarui. Cek email jika mengganti alamat email.', 'user' => $user]);
+    }
+
+    /**
+     * Fungsi Helper untuk mengirim OTP via API Brevo (HTTPS)
+     */
+    private function sendOtpEmail($email, $otp)
+    {
+        $response = Http::withHeaders([
+            'api-key' => env('BREVO_API_KEY'),
+            'Content-Type' => 'application/json',
+            'Accept' => 'application/json',
+        ])->post('https://api.brevo.com/v3/smtp/email', [
+            'sender' => [
+                'name' => 'Tenda BWI',
+                'email' => 'email-terverifikasi-anda@domain.com', // ⚠️ GANTI DENGAN EMAIL ANDA YANG SUDAH DIVERIFIKASI DI BREVO
+            ],
+            'to' => [
+                [
+                    'email' => $email,
+                    'name' => 'Pelanggan',
+                ]
+            ],
+            'subject' => 'Kode OTP Verifikasi Akun',
+            'htmlContent' => '<div style="font-family: Arial, sans-serif; padding: 20px;">
+                                <h2>Verifikasi Akun Anda</h2>
+                                <p>Gunakan kode OTP berikut untuk menyelesaikan proses verifikasi:</p>
+                                <h1 style="color: #4F46E5; letter-spacing: 5px;">' . $otp . '</h1>
+                                <p>Kode ini bersifat rahasia. Jangan bagikan kepada siapa pun.</p>
+                              </div>',
+        ]);
+
+        if ($response->failed()) {
+            Log::error('Brevo API Error: ' . $response->body());
+            return false;
+        }
+
+        return true;
     }
 }

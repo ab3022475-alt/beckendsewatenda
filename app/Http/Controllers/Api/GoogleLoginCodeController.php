@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Notifications\GoogleLoginCodeNotification;
+use App\Services\BrevoEmailService;
 use App\Services\GoogleLoginCodeService;
 use Illuminate\Http\Request;
 
@@ -21,13 +21,17 @@ class GoogleLoginCodeController extends Controller
         );
     }
 
-    public function resend(Request $request, GoogleLoginCodeService $codes)
+    public function resend(
+        Request $request,
+        GoogleLoginCodeService $codes,
+        BrevoEmailService $email,
+    )
     {
         $validated = $request->validate([
             'challenge' => ['required', 'string', 'size:64'],
         ]);
         $delivery = $codes->resend($validated['challenge']);
-        $delivery['user']->notify(new GoogleLoginCodeNotification($delivery['code']));
+        $email->sendGoogleLoginCode($delivery['user'], $delivery['code']);
 
         return response()->json([
             'message' => 'Kode verifikasi baru telah dikirim ke email Google Anda.',
