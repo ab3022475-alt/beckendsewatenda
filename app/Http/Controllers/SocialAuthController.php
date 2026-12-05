@@ -24,7 +24,7 @@ class SocialAuthController extends Controller
 
     public function handleGoogleCallback(
         GoogleLoginCodeService $codes,
-        BrevoEmailService $email,
+        BrevoEmailService $emailService, // <-- 1. UBAH NAMA PARAMETER DI SINI
     ): RedirectResponse
     {
         if (! $this->googleIsConfigured()) {
@@ -111,7 +111,8 @@ class SocialAuthController extends Controller
 
         try {
             $verification = $codes->create($user);
-            $email->sendGoogleLoginCode($user, $verification['code']);
+            // 2. PANGGIL MENGGUNAKAN NAMA PARAMETER YANG BARU
+            $emailService->sendGoogleLoginCode($user, $verification['code']);
         } catch (\Throwable $exception) {
             Log::error('Failed to send Google login code email.', [
                 'exception' => $exception->getMessage(),
@@ -119,7 +120,6 @@ class SocialAuthController extends Controller
             return $this->frontendError('email_failed');
         }
 
-        // PERBAIKAN ADA DI SINI: Tanda # diubah menjadi ?
         return redirect()->away(
             $this->frontendUrl().'/auth/callback?challenge='.rawurlencode($verification['challenge']),
         );
