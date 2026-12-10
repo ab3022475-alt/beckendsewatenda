@@ -86,7 +86,6 @@ class GoogleLoginCodeService
             ]);
 
             return [
-                'token' => $user->createToken('web')->plainTextToken,
                 'user' => $user,
             ];
         });

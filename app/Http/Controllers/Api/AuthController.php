@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -83,18 +84,20 @@ class AuthController extends Controller
             ]);
         }
 
-        return DB::transaction(function () use ($user) {
+        abort_unless($request->hasSession(), 400, 'Autentikasi browser memerlukan sesi Sanctum.');
+
+        DB::transaction(function () use ($user) {
             // Pastikan relasi loginEvents ada di model User
             $user->loginEvents()->create([
                 'provider' => 'password',
                 'logged_in_at' => now(),
             ]);
-
-            return response()->json([
-                'token' => $user->createToken('web')->plainTextToken,
-                'user' => $user,
-            ]);
         });
+
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+
+        return response()->json(['user' => $user]);
     }
 
     public function resendVerification(Request $request)
@@ -118,7 +121,17 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $accessToken = $request->user()->currentAccessToken();
+        if ($accessToken instanceof \Laravel\Sanctum\PersonalAccessToken) {
+            $accessToken->delete();
+        }
+
+        if ($request->hasSession()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
         return response()->json(['message' => 'Berhasil keluar']);
     }
 

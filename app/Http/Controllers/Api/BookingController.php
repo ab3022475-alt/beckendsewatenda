@@ -6,11 +6,15 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Booking;
 use App\Models\Tent;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\BookingStatusChanged;
+use App\Notifications\BookingCreated;
+use App\Notifications\BookingStatusChanged as BookingStatusNotification;
 use App\Services\MidtransPaymentService;
+use Illuminate\Support\Facades\Notification;
 use Throwable;
 
 class BookingController extends Controller
@@ -71,6 +75,11 @@ class BookingController extends Controller
         $booking->payment_url = $transaction['redirect_url'];
         $booking->payment_gateway_status = 'pending';
         $booking->save();
+        $booking->user->notify(new BookingCreated($booking));
+        Notification::send(
+            User::where('role', 'admin')->get(),
+            new BookingCreated($booking),
+        );
 
         return response()->json([
             'booking' => $booking->fresh(['tent', 'user']),
@@ -92,7 +101,8 @@ class BookingController extends Controller
             'admin_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $booking = DB::transaction(function () use ($booking, $validated) {
+        [$booking, $statusChanged] = DB::transaction(function () use ($booking, $validated) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
             $tent = Tent::whereKey($booking->tent_id)->lockForUpdate()->firstOrFail();
             $previousStatus = $booking->status;
             $newStatus = $validated['status'];
@@ -111,9 +121,15 @@ class BookingController extends Controller
             }
 
             $booking->update($validated);
-            return $booking->load(['tent', 'user']);
+            return [
+                $booking->load(['tent', 'user']),
+                $previousStatus !== $newStatus,
+            ];
         });
 
+        if ($statusChanged && $booking->user) {
+            $booking->user->notify(new BookingStatusNotification($booking));
+        }
         if ($booking->user) {
             Mail::to($booking->user->email)->send(new BookingStatusChanged($booking));
         }
@@ -138,6 +154,7 @@ class BookingController extends Controller
 
         $booking->load(['tent', 'user']);
         if ($booking->user) {
+            $booking->user->notify(new BookingStatusNotification($booking));
             Mail::to($booking->user->email)->send(new BookingStatusChanged($booking));
         }
 

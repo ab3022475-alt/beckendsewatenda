@@ -59,19 +59,20 @@ class GoogleAuthenticationTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->assertSentToBrevo($user);
 
-        $this->postJson('/api/google/verification/verify', [
+        $this->withHeader('Origin', 'http://localhost:3000')
+            ->postJson('/api/google/verification/verify', [
             'challenge' => $challenge,
             'code' => $this->sentGoogleCode(),
-        ])->assertOk()->assertJsonStructure(['token', 'user']);
+        ])->assertOk()->assertJsonMissingPath('token')
+            ->assertJsonPath('user.id', $user->id);
+
+        $this->assertAuthenticatedAs($user);
 
         $this->assertDatabaseHas('login_events', [
             'user_id' => $user->id,
             'provider' => 'google',
         ]);
-        $this->assertDatabaseHas('personal_access_tokens', [
-            'tokenable_id' => $user->id,
-            'name' => 'web',
-        ]);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
     public function test_google_login_links_verified_email_to_existing_account(): void
@@ -199,10 +200,11 @@ class GoogleAuthenticationTest extends TestCase
         $this->travelBack();
 
         Http::assertSentCount(2);
-        $this->postJson('/api/google/verification/verify', [
+        $this->withHeader('Origin', 'http://localhost:3000')
+            ->postJson('/api/google/verification/verify', [
             'challenge' => $challenge,
             'code' => $this->sentGoogleCode(),
-        ])->assertOk()->assertJsonStructure(['token', 'user']);
+        ])->assertOk()->assertJsonMissingPath('token');
     }
 
     private function configureGoogle(): void

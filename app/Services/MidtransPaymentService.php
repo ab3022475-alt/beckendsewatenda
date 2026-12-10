@@ -6,10 +6,14 @@ use App\Mail\BookingStatusChanged;
 use App\Models\Booking;
 use App\Models\InventoryLog;
 use App\Models\Tent;
+use App\Models\User;
+use App\Notifications\BookingStatusChanged as BookingStatusNotification;
+use App\Notifications\PaymentReceived;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -109,12 +113,14 @@ class MidtransPaymentService
             || ($transactionStatus === 'capture' && $fraudStatus === 'accept');
         $failed = in_array($transactionStatus, ['deny', 'expire', 'cancel'], true);
 
-        $updated = DB::transaction(function () use ($booking, $payload, $paid, $failed) {
+        $result = DB::transaction(function () use ($booking, $payload, $paid, $failed) {
             $lockedBooking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
             $previousStatus = $lockedBooking->status;
+            $paymentReceived = false;
 
             if ($paid && $previousStatus === 'pending') {
                 $tent = Tent::whereKey($lockedBooking->tent_id)->lockForUpdate()->firstOrFail();
+                $paymentReceived = $lockedBooking->payment_paid_at === null;
                 if ($tent->stock_available > 0) {
                     $tent->decrement('stock_available');
                     $tent->update(['status' => $tent->stock_available > 0 ? 'available' : 'booked']);
@@ -137,10 +143,26 @@ class MidtransPaymentService
 
             $lockedBooking->payment_gateway_status = $payload['transaction_status'];
             $lockedBooking->save();
-            return $lockedBooking->load(['tent', 'user']);
+            return [
+                'booking' => $lockedBooking->load(['tent', 'user']),
+                'status_changed' => $lockedBooking->status !== $previousStatus,
+                'payment_received' => $paymentReceived,
+            ];
         });
 
-        if ($updated->status !== $booking->status && $updated->user) {
+        $updated = $result['booking'];
+        if ($result['payment_received']) {
+            if ($updated->user) {
+                $updated->user->notify(new PaymentReceived($updated));
+            }
+            Notification::send(
+                User::where('role', 'admin')->get(),
+                new PaymentReceived($updated),
+            );
+        }
+
+        if ($result['status_changed'] && $updated->user) {
+            $updated->user->notify(new BookingStatusNotification($updated));
             try {
                 Mail::to($updated->user->email)->send(new BookingStatusChanged($updated));
             } catch (\Throwable $exception) {

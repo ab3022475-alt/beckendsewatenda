@@ -21,14 +21,15 @@ class AdminAccessTest extends TestCase
         ]);
         $admin->markEmailAsVerified();
 
-        $response = $this->postJson('/api/login', [
+        $response = $this->withHeader('Origin', 'http://localhost:3000')
+            ->postJson('/api/login', [
             'email' => $admin->email,
             'password' => 'admin-password',
         ])->assertOk()
-            ->assertJsonPath('user.role', 'admin');
+            ->assertJsonPath('user.role', 'admin')
+            ->assertJsonMissingPath('token');
 
-        $this->withToken($response->json('token'))
-            ->getJson('/api/admin/bookings')
+        $this->getJson('/api/admin/bookings')
             ->assertOk();
     }
 
@@ -56,8 +57,7 @@ class AdminAccessTest extends TestCase
         ]);
         $token = $user->createToken('web')->plainTextToken;
 
-        $this->withToken($token)
-            ->postJson('/api/logout')
+        $this->withToken($token)->postJson('/api/logout')
             ->assertOk();
 
         $this->assertDatabaseMissing('personal_access_tokens', [

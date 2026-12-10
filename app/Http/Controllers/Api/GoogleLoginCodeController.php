@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\BrevoEmailService;
 use App\Services\GoogleLoginCodeService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class GoogleLoginCodeController extends Controller
 {
@@ -16,9 +17,12 @@ class GoogleLoginCodeController extends Controller
             'code' => ['required', 'string', 'regex:/^\d{6}$/'],
         ]);
 
-        return response()->json(
-            $codes->verify($validated['challenge'], $validated['code']),
-        );
+        abort_unless($request->hasSession(), 400, 'Autentikasi browser memerlukan sesi Sanctum.');
+        $result = $codes->verify($validated['challenge'], $validated['code']);
+        Auth::guard('web')->login($result['user']);
+        $request->session()->regenerate();
+
+        return response()->json(['user' => $result['user']]);
     }
 
     public function resend(

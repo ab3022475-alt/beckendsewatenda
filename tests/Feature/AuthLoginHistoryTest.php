@@ -20,10 +20,15 @@ class AuthLoginHistoryTest extends TestCase
         ]);
         $user->markEmailAsVerified();
 
-        $this->postJson('/api/login', [
+        $this->withHeader('Origin', 'http://localhost:3000')
+            ->postJson('/api/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ])->assertOk()->assertJsonStructure(['token', 'user']);
+        ])->assertOk()
+            ->assertJsonMissingPath('token')
+            ->assertJsonPath('user.id', $user->id);
+
+        $this->assertAuthenticatedAs($user);
 
         $this->assertDatabaseHas('login_events', [
             'user_id' => $user->id,

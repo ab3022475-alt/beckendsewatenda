@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\TentController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\GoogleLoginCodeController;
 use App\Http\Controllers\Api\MidtransNotificationController;
+use App\Http\Controllers\Api\NotificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -22,6 +23,7 @@ use App\Http\Controllers\Api\MidtransNotificationController;
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
+Route::get('/csrf-token', fn () => response()->json(['token' => csrf_token()]));
 Route::middleware('auth:sanctum')->match(['put', 'patch'], '/user/profile', [AuthController::class, 'updateProfile']);
 
 Route::post('/register', [AuthController::class, 'register']);
@@ -34,6 +36,12 @@ Route::post('/google/verification/resend', [GoogleLoginCodeController::class, 'r
 Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
     ->middleware('throttle:6,1');
 Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead']);
+});
 
 Route::get('/tents', [TentController::class, 'index']);
 Route::get('/tents/{tent}', [TentController::class, 'show']);
