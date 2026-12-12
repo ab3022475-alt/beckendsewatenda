@@ -4,6 +4,10 @@ return [
 
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
 
+    'admin' => [
+        'email' => env('ADMIN_EMAIL'),
+    ],
+
     'midtrans' => [
         'server_key' => env('MIDTRANS_SERVER_KEY'),
         'snap_api_url' => 'https://app.sandbox.midtrans.com/snap/v1/transactions',
