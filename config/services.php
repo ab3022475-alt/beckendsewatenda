@@ -18,6 +18,7 @@ return [
 
     'brevo' => [
         'api_key' => env('BREVO_API_KEY'),
+        'sender_email' => env('tendakubwi@gmail.com'),
     ],
 
     /*
