@@ -186,8 +186,15 @@ class AuthController extends Controller
     {
         $apiKey = config('services.brevo.api_key');
         $senderEmail = config('services.brevo.sender_email');
-        if (! $apiKey || ! $senderEmail) {
-            Log::error('Brevo OTP email is not configured.');
+        $apiKey = is_string($apiKey) ? trim($apiKey) : '';
+        $senderEmail = is_string($senderEmail) ? trim($senderEmail) : '';
+
+        if ($apiKey === '' || $senderEmail === '') {
+            Log::error('Brevo OTP email is not configured.', [
+                'api_key_configured' => $apiKey !== '',
+                'sender_email_configured' => $senderEmail !== '',
+            ]);
+
             return false;
         }
 
