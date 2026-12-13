@@ -24,16 +24,22 @@ Atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` yang valid,
 `CORS_ALLOWED_ORIGINS=https://<domain-frontend-vercel>` (origin saja, tanpa
 path `/api`).
 
-### Midtrans Snap QRIS
+### Midtrans Snap
 
-Checkout memakai Midtrans Snap sandbox. Atur Server Key sandbox di Railway
-Variables sebagai `MIDTRANS_SERVER_KEY`. Jangan memasukkan key ke source
-control atau Vercel/frontend. Endpoint sandbox digunakan tetap, termasuk saat
-membatalkan transaksi.
+Mode lokal default adalah sandbox. Atur `MIDTRANS_ENVIRONMENT=production` dan
+Server Key production sebagai `MIDTRANS_SERVER_KEY` di Railway Variables untuk
+menerima pembayaran nyata. Gunakan Server Key sandbox berawalan `SB-` hanya
+dengan `MIDTRANS_ENVIRONMENT=sandbox`; aplikasi menolak jika mode dan key tidak
+cocok. Jangan memasukkan key ke source control, Vercel, atau frontend.
 
-Di dashboard Midtrans, atur **Payment Notification URL** menjadi
-`https://<domain-backend-railway>/api/payments/midtrans/notification`. Railway
-sudah dapat dijangkau publik, jadi tidak perlu tunnel lokal.
+Mode production memakai Snap API `https://app.midtrans.com/snap/v1/transactions`
+dan Core API `https://api.midtrans.com/v2`; sandbox tetap memakai domain
+`*.sandbox.midtrans.com`. Set **Payment Notification URL** pada pengaturan
+production Midtrans menjadi
+`https://<domain-backend-railway>/api/payments/midtrans/notification`.
+Pastikan akun/fitur pembayaran production sudah diaktifkan Midtrans sebelum
+melakukan transaksi nyata. Jangan menguji production dengan transaksi sungguhan
+tanpa persetujuan pemilik akun.
 
 File gambar yang diunggah sekarang disimpan di disk lokal Laravel. Untuk
 menjaganya tetap ada setelah restart atau deploy ulang, pasang volume persisten

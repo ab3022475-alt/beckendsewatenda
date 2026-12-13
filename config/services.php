@@ -1,5 +1,13 @@
 <?php
 
+$midtransEnvironment = env('MIDTRANS_ENVIRONMENT', 'sandbox');
+$midtransApiBaseUrl = $midtransEnvironment === 'production'
+    ? 'https://api.midtrans.com/v2'
+    : 'https://api.sandbox.midtrans.com/v2';
+$midtransSnapBaseUrl = $midtransEnvironment === 'production'
+    ? 'https://app.midtrans.com'
+    : 'https://app.sandbox.midtrans.com';
+
 return [
 
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
@@ -9,9 +17,10 @@ return [
     ],
 
     'midtrans' => [
+        'environment' => $midtransEnvironment,
         'server_key' => env('MIDTRANS_SERVER_KEY'),
-        'snap_api_url' => 'https://app.sandbox.midtrans.com/snap/v1/transactions',
-        'api_url' => 'https://api.sandbox.midtrans.com/v2',
+        'snap_api_url' => $midtransSnapBaseUrl.'/snap/v1/transactions',
+        'api_url' => $midtransApiBaseUrl,
     ],
 
     'google' => [

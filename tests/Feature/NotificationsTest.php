@@ -20,7 +20,7 @@ class NotificationsTest extends TestCase
 
     public function test_booking_creation_notifies_admin(): void
     {
-        config(['services.midtrans.server_key' => 'sandbox-server-key']);
+        config(['services.midtrans.server_key' => 'SB-Mid-server-test-key']);
         Http::fake([
             'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
                 'token' => 'snap-token',
@@ -49,7 +49,7 @@ class NotificationsTest extends TestCase
 
     public function test_repeated_midtrans_notification_does_not_duplicate_notifications(): void
     {
-        config(['services.midtrans.server_key' => 'sandbox-server-key']);
+        config(['services.midtrans.server_key' => 'SB-Mid-server-test-key']);
 
         $customer = $this->createUser('customer');
         $admin = $this->createUser('admin');
@@ -178,7 +178,7 @@ class NotificationsTest extends TestCase
         ];
         $payload['signature_key'] = hash(
             'sha512',
-            $payload['order_id'].$payload['status_code'].$payload['gross_amount'].'sandbox-server-key',
+            $payload['order_id'].$payload['status_code'].$payload['gross_amount'].'SB-Mid-server-test-key',
         );
 
         return $payload;

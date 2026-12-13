@@ -26,10 +26,7 @@ class MidtransPaymentService
 
     public function createTransaction(Booking $booking): array
     {
-        $serverKey = config('services.midtrans.server_key');
-        if (! is_string($serverKey) || $serverKey === '') {
-            throw new HttpException(503, 'Pembayaran QRIS belum dikonfigurasi. Admin perlu mengisi MIDTRANS_SERVER_KEY.');
-        }
+        $serverKey = $this->serverKey();
 
         $frontendUrl = rtrim(config('services.frontend_url'), '/');
         $response = Http::withBasicAuth($serverKey, '')
@@ -80,10 +77,7 @@ class MidtransPaymentService
 
     public function processNotification(array $payload): Booking
     {
-        $serverKey = config('services.midtrans.server_key');
-        if (! is_string($serverKey) || $serverKey === '') {
-            throw new HttpException(503, 'Notifikasi pembayaran belum dapat diverifikasi.');
-        }
+        $serverKey = $this->serverKey();
 
         foreach (['order_id', 'status_code', 'gross_amount', 'signature_key', 'transaction_status'] as $field) {
             if (! isset($payload[$field]) || ! is_string($payload[$field])) {
@@ -182,10 +176,7 @@ class MidtransPaymentService
             return;
         }
 
-        $serverKey = config('services.midtrans.server_key');
-        if (! is_string($serverKey) || $serverKey === '') {
-            throw new HttpException(503, 'Pembayaran belum dapat dibatalkan karena gateway belum dikonfigurasi.');
-        }
+        $serverKey = $this->serverKey();
 
         $response = Http::withBasicAuth($serverKey, '')
             ->acceptJson()
@@ -197,5 +188,25 @@ class MidtransPaymentService
         if (! $response->successful()) {
             throw new HttpException(422, 'Pembayaran tidak dapat dibatalkan. Periksa status pembayaran dan coba lagi.');
         }
+    }
+
+    private function serverKey(): string
+    {
+        $environment = config('services.midtrans.environment');
+        if (! in_array($environment, ['sandbox', 'production'], true)) {
+            throw new HttpException(503, 'Environment Midtrans tidak valid.');
+        }
+
+        $serverKey = config('services.midtrans.server_key');
+        if (! is_string($serverKey) || $serverKey === '') {
+            throw new HttpException(503, 'Pembayaran belum dikonfigurasi. Admin perlu mengisi MIDTRANS_SERVER_KEY.');
+        }
+
+        $isSandboxKey = str_starts_with($serverKey, 'SB-');
+        if (($environment === 'production') === $isSandboxKey) {
+            throw new HttpException(503, 'MIDTRANS_SERVER_KEY tidak sesuai dengan MIDTRANS_ENVIRONMENT.');
+        }
+
+        return $serverKey;
     }
 }
