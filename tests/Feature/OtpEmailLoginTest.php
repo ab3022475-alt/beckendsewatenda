@@ -104,6 +104,28 @@ class OtpEmailLoginTest extends TestCase
             ->assertJsonValidationErrors('email');
     }
 
+    public function test_logged_in_customer_remains_authenticated_for_following_requests(): void
+    {
+        $user = User::create([
+            'name' => 'Pelanggan Uji',
+            'email' => 'pelanggan@example.test',
+            'password' => Hash::make('password123'),
+            'role' => 'customer',
+        ]);
+        $user->markEmailAsVerified();
+
+        $this->withHeader('Origin', 'http://localhost:3000')
+            ->postJson('/api/login', [
+                'email' => $user->email,
+                'password' => 'password123',
+            ])
+            ->assertOk();
+
+        $this->getJson('/api/user')
+            ->assertOk()
+            ->assertJsonPath('email', $user->email);
+    }
+
     public function test_customer_can_logout_from_a_sanctum_browser_session(): void
     {
         $user = User::create([
