@@ -24,6 +24,13 @@ Atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` yang valid,
 `CORS_ALLOWED_ORIGINS=https://<domain-frontend-vercel>` (origin saja, tanpa
 path `/api`).
 
+Karena frontend Vercel dan API Railway berada di site berbeda, atur
+`SESSION_SECURE_COOKIE=true` di Railway Variables. Saat `APP_ENV=production`,
+Laravel mengirim cookie sesi dengan `SameSite=None` agar ikut pada request
+lintas-site. Pastikan
+`SANCTUM_STATEFUL_DOMAINS` mencakup host frontend (misalnya
+`webbebinum-frontend.vercel.app`). Setelah mengubahnya, deploy ulang backend.
+
 ### Midtrans Snap
 
 Mode lokal default adalah sandbox. Atur `MIDTRANS_ENVIRONMENT=production` dan
